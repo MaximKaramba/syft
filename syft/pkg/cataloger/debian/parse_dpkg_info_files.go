@@ -72,3 +72,34 @@ func parseDpkgConffileInfo(reader io.Reader) (findings []pkg.DpkgFileRecord) {
 	}
 	return findings
 }
+
+// parseOpkgListInfo parses opkg/ipkg info/*.list files. Each line is typically:
+//
+//	<path>\t<mode>[\t<link_target>]
+//
+// Digests are not present; only owned paths are recorded.
+func parseOpkgListInfo(reader io.Reader) (findings []pkg.DpkgFileRecord) {
+	scanner := bufio.NewScanner(reader)
+
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+
+		path := line
+		if i := strings.IndexByte(line, '\t'); i >= 0 {
+			path = line[:i]
+		}
+		path = strings.TrimSpace(path)
+		if path == "" {
+			continue
+		}
+		if !strings.HasPrefix(path, "/") {
+			path = "/" + path
+		}
+
+		findings = append(findings, pkg.DpkgFileRecord{Path: path})
+	}
+	return findings
+}

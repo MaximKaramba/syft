@@ -318,6 +318,8 @@ func TestCataloger_Globs(t *testing.T) {
 			pkgtest.NewCatalogTester().
 				FromDirectory(t, test.fixture).
 				ExpectsResolverContentQueries(test.expected).
+				// opkg .list sidecars are optional; dpkg packages typically have none
+				IgnoreUnfulfilledPathResponses("usr/lib/dpkg/info/libpam-runtime.list").
 				TestCataloger(t, NewDBCataloger())
 		})
 	}

@@ -88,3 +88,37 @@ func TestConffileInfoParsing(t *testing.T) {
 		})
 	}
 }
+
+func TestOpkgListInfoParsing(t *testing.T) {
+	tests := []struct {
+		fixture  string
+		expected []pkg.DpkgFileRecord
+	}{
+		{
+			fixture: "testdata/info/nginx.list",
+			expected: []pkg.DpkgFileRecord{
+				{Path: "/etc/nginx/uwsgi_params.default"},
+				{Path: "/etc/nginx/"},
+				{Path: "/etc/nginx/nginx.conf"},
+				{Path: "/etc/init.d/S50nginx"},
+				{Path: "/usr/sbin/nginx"},
+				{Path: "/sbin/ctstat"},
+				{Path: "/usr/html/index.html"},
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.fixture, func(t *testing.T) {
+			f, err := os.Open(test.fixture)
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, f.Close()) })
+
+			actual := parseOpkgListInfo(f)
+
+			if diff := cmp.Diff(test.expected, actual); diff != "" {
+				t.Errorf("unexpected opkg list files (-want +got):\n%s", diff)
+			}
+		})
+	}
+}

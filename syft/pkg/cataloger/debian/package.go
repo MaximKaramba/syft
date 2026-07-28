@@ -21,6 +21,7 @@ import (
 const (
 	md5sumsExt   = ".md5sums"
 	conffilesExt = ".conffiles"
+	listExt      = ".list"
 	docsPath     = "/usr/share/doc"
 )
 
@@ -219,6 +220,16 @@ func getAdditionalFileListing(resolver file.Resolver, dbLocation file.Location, 
 		locations = append(locations, *conffilesLocation)
 	}
 
+	// opkg/ipkg installs record owned paths in info/*.list (no md5sums). Prefer md5sums/conffiles
+	// when present so classic dpkg listings keep digests and config markers; .list fills gaps.
+	listReader, listLocation := fetchListContents(resolver, dbLocation, m)
+
+	if listReader != nil && listLocation != nil {
+		defer internal.CloseAndLogError(listReader, listLocation.AccessPath)
+		files = append(files, parseOpkgListInfo(listReader)...)
+		locations = append(locations, *listLocation)
+	}
+
 	return files, locations
 }
 
@@ -293,6 +304,36 @@ func fetchConffileContents(resolver file.Resolver, dbLocation file.Location, m p
 	reader, err = resolver.FileContentsByLocation(*location)
 	if err != nil {
 		log.Tracef("failed to fetch deb conffiles contents (package=%s): %+v", m.Package, err)
+	}
+
+	l := location.WithAnnotation(pkg.EvidenceAnnotationKey, pkg.SupportingEvidenceAnnotation)
+
+	return reader, &l
+}
+
+func fetchListContents(resolver file.Resolver, dbLocation file.Location, m pkg.DpkgDBEntry) (io.ReadCloser, *file.Location) {
+	if resolver == nil {
+		return nil, nil
+	}
+
+	// opkg keeps per-package file lists under the same info/ directory as dpkg md5sums
+	// (e.g. /var/lib/opkg/info/NAME.list
+	searchPath := filepath.Dir(dbLocation.RealPath)
+
+	name := md5Key(m)
+	location := resolver.RelativeFileByPath(dbLocation, path.Join(searchPath, name+listExt))
+
+	if location == nil {
+		location = resolver.RelativeFileByPath(dbLocation, path.Join(searchPath, m.Package+listExt))
+	}
+
+	if location == nil {
+		return nil, nil
+	}
+
+	reader, err := resolver.FileContentsByLocation(*location)
+	if err != nil {
+		log.Tracef("failed to fetch opkg list contents (package=%s): %+v", m.Package, err)
 	}
 
 	l := location.WithAnnotation(pkg.EvidenceAnnotationKey, pkg.SupportingEvidenceAnnotation)
