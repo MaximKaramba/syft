@@ -171,10 +171,18 @@ func hasElfDynTag(f *elf.File, tag elf.DynTag) bool {
 		switch f.Class {
 		case elf.ELFCLASS32:
 			t = elf.DynTag(f.ByteOrder.Uint32(d[0:4]))
-			d = d[8:]
+			if len(d) < 8 {
+				d = d[len(d):]
+			} else {
+				d = d[8:]
+			}
 		case elf.ELFCLASS64:
 			t = elf.DynTag(f.ByteOrder.Uint64(d[0:8]))
-			d = d[16:]
+			if len(d) < 16 {
+				d = d[len(d):]
+			} else {
+				d = d[16:]
+			}
 		}
 		if t == tag {
 			return true
